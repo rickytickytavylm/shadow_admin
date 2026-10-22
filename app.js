@@ -912,9 +912,10 @@ ${PAY_LINK}
         extra = a.shadowType === "solo" ? " · соло" : (a.shadowType === "duet" ? " · дуэт" : (a.shadowType === "group" ? " · группы" : ""));
       }
       let feeMark = "";
-      if (c === "battle") feeMark = " · позже";
-      else if (st === "accepted") {
-        if (a.feeStatus === "paid") feeMark = " · взнос ✓";
+      if (st === "accepted") {
+        const paidCats = new Set((a.feePaidAt || a.feeStatus === "paid") ? (a.feeCategories || []) : []);
+        const paidThis = paidCats.has(c) || ((a.feeStatus === "paid" || a.feePaidAt) && !paidCats.size);
+        if (paidThis) feeMark = " · взнос ✓";
         else if (a.feeStatus === "awaiting_payment") feeMark = " · взнос…";
         else feeMark = " · взнос —";
       }
@@ -1113,7 +1114,14 @@ ${PAY_LINK}
     return appCategories(a).filter((c) => categoryStatus(a, c) === "accepted");
   }
   function payableCategories(a) {
-    return acceptedCategories(a).filter((c) => c === "battle");
+    return acceptedCategories(a);
+  }
+  function unpaidFeeCategories(a) {
+    const payable = payableCategories(a);
+    if (!a.feePaidAt && a.feeStatus !== "paid") return payable;
+    const paid = new Set(a.feeCategories || []);
+    if (!paid.size) return [];
+    return payable.filter((c) => !paid.has(c));
   }
   function laterCategories() { return []; }
   function battleFeePaid(a) {
@@ -1131,7 +1139,7 @@ ${PAY_LINK}
   }
   // Ожидаемая сумма взноса без промокода (для команд — за одного человека, точное число неизвестно).
   function feeExpected(a) {
-    return payableCategories(a).reduce((s, c) => {
+    return unpaidFeeCategories(a).reduce((s, c) => {
       const k = feeKind(a, c);
       const people = k === "duet" ? 2 : 1;
       return s + FEE_PRICES[k] * people;
@@ -2373,7 +2381,7 @@ ${PAY_LINK}
       <div class="d-section-title">Взнос за участие</div>
       <dl class="d-grid">
         ${feeCategoryRowsHtml(a)}
-        ${battleFeePaid(a) ? row("Батл оплачен", esc(fmtRub(FEE_PRICES.battle))) : (payableCategories(a).length ? row("Итого сейчас", esc(fmtRub(feeExpected(a))) + " без промо") : "")}
+        ${unpaidFeeCategories(a).length ? row("Итого сейчас", esc(fmtRub(feeExpected(a))) + " без промо") : ""}
         ${a.feeParticipants ? row("Участников", esc(String(a.feeParticipants))) : ""}
         ${a.feePromo ? row("Промокод", `<span class="chip chip-promo">🎟 ${esc(a.feePromo)}</span>`) : ""}
         ${a.feePaidAt ? row("Дата оплаты", esc(fmtDate(a.feePaidAt))) : ""}
@@ -2381,9 +2389,9 @@ ${PAY_LINK}
         ${feeHistory.length ? row("История", feeHistory.map((h) => `${esc(fmtDate(h.at))} — ${esc(h.comment || "")}`).join("<br>")) : ""}
       </dl>
       <div class="os-note-actions">
-        ${!battleFeePaid(a) && payableCategories(a).length ? `<button type="button" class="btn btn-ghost" id="fee-mark-paid">Отметить взнос за батл оплаченным</button>` : ""}
+        ${unpaidFeeCategories(a).length ? `<button type="button" class="btn btn-ghost" id="fee-mark-paid">Отметить взнос оплаченным</button>` : ""}
         ${a.feePaymentId ? `<button type="button" class="btn btn-ghost" id="fee-verify">Проверить взнос в ЮKassa</button>` : ""}
-        ${battleFeePaid(a) ? `<button type="button" class="btn btn-ghost" id="fee-reset">Снять отметку взноса</button>` : ""}
+        ${(a.feeStatus === "paid" || a.feePaidAt) ? `<button type="button" class="btn btn-ghost" id="fee-reset">Снять отметку взноса</button>` : ""}
       </div>` : ""}
 
       ${formsSectionHtml(a)}
