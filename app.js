@@ -522,10 +522,13 @@ ${PAY_LINK}
     openAppDrawer(id);
   }
 
-  // Оплачено ли — независимо от рабочего статуса. Старые заявки (до новой
-  // модели) имеют статус «Новая», но с суммой в paidAmount — тоже оплачены.
+  // Оплачено ли видеоотбор — независимо от рабочего статуса (прошёл/резерв/отклонена).
+  // WELCOME/ZVEZDA = 0 ₽: после смены статуса на «прошёл» поле status уже не paid,
+  // сумма тоже 0, без промокода заявка пропадала и из оплаченных, и из неоплаченных.
+  const FREE_VIDEO_PROMOS = new Set(["WELCOME", "ZVEZDA"]);
   function isPaid(a) {
-    return a.status === "paid" || Number(a.paidAmount) > 0;
+    const promo = String(a?.promoCode || "").trim().toUpperCase();
+    return a.status === "paid" || Number(a.paidAmount) > 0 || FREE_VIDEO_PROMOS.has(promo);
   }
 
   function appCategories(a) {
