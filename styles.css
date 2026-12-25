@@ -74,6 +74,7 @@ button, a, label, .tab, .tabbar-btn, .app-card, .chat-card, .field, .btn {
 }
 .btn:active { transform: scale(0.98); }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+.btn.is-active { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 .btn-primary { background: var(--ink); color: #fff; }
 .btn-primary:hover { background: #000; }
 .btn-ghost { background: var(--surface); border-color: var(--line); color: var(--ink); box-shadow: var(--shadow-sm); }
@@ -439,7 +440,8 @@ body[data-bg="stage"] .app-spinner { border-color: rgba(255, 255, 255, 0.22); bo
   font-weight: 600;
   color: var(--muted);
 }
-.analytics-filters select {
+.analytics-filters select,
+.analytics-filters input[type="date"] {
   width: 100%;
   min-height: 42px;
   margin-top: 5px;
@@ -1073,6 +1075,6 @@ body[data-bg="stage"] .tabbar {
 .is-spinning svg { animation: teni-spin 0.7s linear infinite; }
 
 @media (min-width: 761px) {
-  .tabbar { max-width: 640px; left: 50%; transform: translateX(-50%); border-radius: 18px 18px 0 0; }
+  .tabbar { max-width: 760px; left: 50%; transform: translateX(-50%); border-radius: 18px 18px 0 0; }
   .tabbar-btn { font-size: 11px; }
 }

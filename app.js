@@ -5,15 +5,31 @@
   const TOKEN_KEY = "shadow_admin_token";
 
   const CATEGORY_LABELS = {
-    beginner: "Соло · Начинающие",
-    amateur: "Соло · Любители",
-    "semi-professional": "Соло · Полупрофессионалы",
-    professional: "Соло · Профессионалы",
-    star: "Соло · Звёзды",
-    duet: "Дуэты",
-    team: "Команды",
-    battle: "Батлы",
-    shadow: "Тень",
+    beginner: "Pole Exotic · Соло · Начинающие",
+    amateur: "Pole Exotic · Соло · Любители",
+    "semi-professional": "Pole Exotic · Соло · Полупрофессионалы",
+    professional: "Pole Exotic · Соло · Профессионалы",
+    star: "Pole Exotic · Соло · Звёзды",
+    duet: "Pole Exotic · Дуэты",
+    team: "Pole Exotic · Команды",
+    battle: "Pole Exotic · Батлы",
+    shadow: "Pole Exotic · Тень",
+    "pole-art-beginner": "Pole Art · Начинающие",
+    "pole-art-pro": "Pole Art · Профессионалы",
+    "frame-beginner": "Frame Up · Соло · Начинающие",
+    "frame-pro": "Frame Up · Соло · Профессионалы",
+    "frame-star": "Frame Up · Соло · Звёзды",
+    "frame-duet-beginner": "Frame Up · Дуэты · Начинающие",
+    "frame-duet-pro": "Frame Up · Дуэты · Профессионалы",
+    "frame-team-beginner": "Frame Up · Команды · Начинающие",
+    "frame-team-pro": "Frame Up · Команды · Профессионалы",
+    "heels-beginner": "High Heels · Соло · Начинающие",
+    "heels-pro": "High Heels · Соло · Профессионалы",
+    "heels-star": "High Heels · Соло · Звёзды",
+    "heels-duet-beginner": "High Heels · Дуэты · Начинающие",
+    "heels-duet-pro": "High Heels · Дуэты · Профессионалы",
+    "heels-team-beginner": "High Heels · Команды · Начинающие",
+    "heels-team-pro": "High Heels · Команды · Профессионалы",
   };
 
   const STATUS_LABELS = {
@@ -212,6 +228,10 @@ ${PAY_LINK}
     support: "Поддержка",
     vip: "VIP-ложа",
     gift: "Подарок",
+    "next-show": "Новые показы",
+    tour: "Гастроли",
+    "show-number": "Шоу-номер",
+    "private-show": "Частный показ",
   };
   const SPONSOR_STATUS_LABELS = { new: "Новая", handled: "Обработана", archived: "Архив" };
   const SPONSOR_STATUS_ORDER = ["new", "handled", "archived"];
@@ -228,6 +248,9 @@ ${PAY_LINK}
     deletedApps: [],
     analyticsStats: { total: 0, today: 0, last7: 0, last30: 0, uniqueDevices: 0 },
     analyticsPeriod: "30",
+    analyticsFrom: "",
+    analyticsTo: "",
+    chatsScope: "champ",
     analyticsSource: "",
     emailEnabled: false,
     inboxEnabled: false,
@@ -909,7 +932,7 @@ ${PAY_LINK}
       const showSt = WORKFLOW_STATUSES.includes(st);
       let extra = "";
       if (c === "battle" && a.battleLevel) {
-        extra = a.battleLevel === "amateur" ? " · любители" : (a.battleLevel === "professional" ? " · профи" : "");
+        extra = a.battleLevel === "amateur" ? " · начинающие" : (a.battleLevel === "professional" ? " · профессионалы" : "");
       }
       if (c === "shadow" && a.shadowType) {
         extra = a.shadowType === "solo" ? " · соло" : (a.shadowType === "duet" ? " · дуэт" : (a.shadowType === "group" ? " · группы" : ""));
@@ -1413,7 +1436,7 @@ ${PAY_LINK}
           "Промокод": a.promoCode || "",
           "ОС": hasOsNote(a) ? "Есть заметка" : "",
           "Обратная связь": a.feedbackText || "",
-          "Батл": a.battleLevel === "amateur" ? "Любители" : (a.battleLevel === "professional" ? "Профи" : (a.battleLevel || "")),
+          "Батл": a.battleLevel === "amateur" ? "Начинающие" : (a.battleLevel === "professional" ? "Профессионалы" : (a.battleLevel || "")),
           "Тень": a.shadowType === "solo" ? "Соло" : (a.shadowType === "duet" ? "Дуэт" : (a.shadowType === "group" ? "Группы" : (a.shadowType || ""))),
           "Видео": a.videoUrl || "",
           "Сообщений": realCorrespondenceMessages(a).length,
@@ -1451,9 +1474,40 @@ ${PAY_LINK}
   }
 
   function renderChats() {
+    const showScope = state.chatsScope === "show";
+    const showList = document.getElementById("show-chats-list");
+    if (el.chatsList) el.chatsList.hidden = showScope;
+    if (showList) showList.hidden = !showScope;
+    if (showScope) {
+      const items = filteredShowLeads();
+      if (showList) {
+        showList.innerHTML = "";
+        el.chatsEmpty.hidden = items.length > 0;
+        el.chatsEmpty.textContent = "Обращений спектакля пока нет.";
+        const frag = document.createDocumentFragment();
+        for (const s of items) {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "chat-card";
+          card.addEventListener("click", () => openShowDrawer(s.id));
+          card.innerHTML = `
+            <div class="chat-card-top">
+              <span class="chip">${esc(SHOW_KIND_LABELS[s.kind] || s.kind)}</span>
+              <span class="chat-card-id">${esc(fmtDate(s.createdAt))}</span>
+            </div>
+            <div class="app-card-name">${esc(s.fullName || s.email || "—")}</div>
+            <div class="chat-card-preview">${esc(s.comment || s.city || s.email || "—")}</div>
+            <div class="chat-card-meta"><span>${esc(s.phone || "—")}${s.email ? " · " + esc(s.email) : ""}</span></div>`;
+          frag.appendChild(card);
+        }
+        showList.appendChild(frag);
+      }
+      return;
+    }
     const items = filteredChats();
     el.chatsList.innerHTML = "";
     el.chatsEmpty.hidden = items.length > 0;
+    el.chatsEmpty.textContent = "Диалогов с ИИ пока нет.";
     const frag = document.createDocumentFragment();
     for (const c of items) {
       const msgs = c.messages || [];
@@ -1512,7 +1566,7 @@ ${PAY_LINK}
   }
 
   function filteredShowLeads() {
-    const q = (el.showSearch?.value || "").trim().toLowerCase();
+    const q = ((state.chatsScope === "show" ? el.chatsSearch?.value : el.showSearch?.value) || "").trim().toLowerCase();
     const kind = el.showKindFilter ? el.showKindFilter.value : "";
     return [...(state.showLeads || [])]
       .filter((s) => !kind || s.kind === kind)
@@ -1570,6 +1624,10 @@ ${PAY_LINK}
         ${row("Email", s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : "—")}
         ${row("Телефон", s.phone ? `<a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : "—")}
         ${row("Telegram", esc(s.telegram || "—"))}
+        ${s.city ? row("Город", esc(s.city)) : ""}
+        ${s.eventDate ? row("Дата", esc(s.eventDate)) : ""}
+        ${row("Согласие ПДн", s.privacyConsent ? `да · ${esc(s.consentVersion || "—")} · ${esc(fmtDate(s.consentAt))}` : "нет")}
+        ${row("Рассылка", s.mailingConsent ? "да" : "нет")}
         ${s.amount ? row("Сумма", esc(s.amount.toLocaleString("ru-RU") + " ₽") + (s.paid ? " · оплачено" : (s.paymentId ? " · ожидает оплату" : ""))) : ""}
       </dl>
 
@@ -1915,10 +1973,15 @@ ${PAY_LINK}
       };
     }
 
-    const periodDays = state.analyticsPeriod === "all" ? null : Number(state.analyticsPeriod || 30);
+    const periodDays = state.analyticsPeriod === "all" || state.analyticsPeriod === "custom" ? null : Number(state.analyticsPeriod || 30);
     const cutoff = periodDays ? Date.now() - periodDays * 86_400_000 : 0;
+    const fromTs = state.analyticsPeriod === "custom" && state.analyticsFrom ? new Date(state.analyticsFrom + "T00:00:00").getTime() : 0;
+    const toTs = state.analyticsPeriod === "custom" && state.analyticsTo ? new Date(state.analyticsTo + "T23:59:59").getTime() : 0;
     const items = allItems.filter((e) => {
-      const inPeriod = !cutoff || new Date(e.createdAt).getTime() >= cutoff;
+      const ts = new Date(e.createdAt).getTime();
+      const inPeriod = state.analyticsPeriod === "custom"
+        ? ((!fromTs || ts >= fromTs) && (!toTs || ts <= toTs))
+        : (!cutoff || ts >= cutoff);
       const inSource = !state.analyticsSource || classifySource(e) === state.analyticsSource;
       return inPeriod && inSource;
     });
@@ -2477,7 +2540,7 @@ ${PAY_LINK}
             <p class="d-hint" style="margin-top:10px">Батл · уровень</p>
             <select id="edit-battle-level" class="field field--select">
               <option value="" ${!a.battleLevel ? "selected" : ""}>Не указан</option>
-              <option value="amateur" ${a.battleLevel === "amateur" ? "selected" : ""}>Любители</option>
+              <option value="amateur" ${a.battleLevel === "amateur" ? "selected" : ""}>Начинающие</option>
               <option value="professional" ${a.battleLevel === "professional" ? "selected" : ""}>Профи</option>
             </select>
           </div>
@@ -3365,6 +3428,19 @@ ${PAY_LINK}
     renderApps();
   });
   el.chatsSearch.addEventListener("input", renderChats);
+  document.querySelectorAll("[data-chats-scope]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.chatsScope = btn.dataset.chatsScope;
+      document.querySelectorAll("[data-chats-scope]").forEach((b) => {
+        b.classList.toggle("is-active", b.dataset.chatsScope === state.chatsScope);
+      });
+      renderChats();
+    });
+  });
+  const analyticsFrom = document.getElementById("analytics-from");
+  const analyticsTo = document.getElementById("analytics-to");
+  if (analyticsFrom) analyticsFrom.addEventListener("change", () => { state.analyticsFrom = analyticsFrom.value; renderAnalytics(); });
+  if (analyticsTo) analyticsTo.addEventListener("change", () => { state.analyticsTo = analyticsTo.value; renderAnalytics(); });
   if (el.sponsorsSearch) el.sponsorsSearch.addEventListener("input", renderSponsors);
   if (el.showSearch) el.showSearch.addEventListener("input", renderShowLeads);
   if (el.showKindFilter) el.showKindFilter.addEventListener("change", renderShowLeads);
