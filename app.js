@@ -15,7 +15,9 @@
     battle: "Pole Exotic · Батлы",
     shadow: "Pole Exotic · Тень",
     "pole-art-beginner": "Pole Art · Начинающие",
+    "pole-art-semi": "Pole Art · Полупрофессионалы",
     "pole-art-pro": "Pole Art · Профессионалы",
+    "pole-art-duet": "Pole Art · Дуэты",
     "frame-beginner": "Frame Up · Соло · Начинающие",
     "frame-pro": "Frame Up · Соло · Профессионалы",
     "frame-star": "Frame Up · Соло · Звёзды",
@@ -1133,7 +1135,7 @@ ${PAY_LINK}
   }
 
   // ── Взнос за участие ──
-  const FEE_PRICES = { solo: 10000, battle: 9000, duet: 7000, team: 4500 };
+  const FEE_PRICES = { solo: 10000, battle: 4500, duet: 7000, team: 4500, "pole-art": 10000 };
   const FEE_LABELS = { paid: "Взнос оплачен", awaiting_payment: "Взнос: начал оплату" };
 
   function acceptedCategories(a) {
@@ -1161,6 +1163,8 @@ ${PAY_LINK}
     if (cat === "duet") return "duet";
     if (cat === "team") return "team";
     if (cat === "shadow") return a.shadowType === "duet" ? "duet" : (a.shadowType === "group" ? "team" : "solo");
+    if (cat === "pole-art-duet") return "duet";
+    if (cat === "pole-art-beginner" || cat === "pole-art-semi" || cat === "pole-art-pro") return "pole-art";
     return "solo";
   }
   // Ожидаемая сумма взноса без промокода (для команд — за одного человека, точное число неизвестно).
