@@ -50,95 +50,9 @@
   const DEFAULT_REPLY_SUBJECT = "Чемпионат «Тень»";
   const PAY_LINK = "https://xn----7sbocmxidei1bb9cwe.xn--p1ai/pay.html";
   const OS_TEMPLATE_IDS = new Set(["accepted", "reserve", "rejected"]);
-  const DEFAULT_BULK_SEND = "2026-09-14T20:00";
 
-  // Готовые шаблоны писем. [Имя] и заметка ОС подставляются автоматически.
-  const EMAIL_TEMPLATES = [
-    {
-      id: "accepted",
-      label: "Прошёл видеоотбор + ОС",
-      subject: "Вы прошли видеоотбор чемпионата «Тень»",
-      body:
-`Здравствуйте, [Имя]!
-
-Поздравляем! По результатам видеоотбора вы прошли в чемпионат «Тень».
-
-Обратная связь от Кристины Бродецкой по вашему видео:
-
-[индивидуальная обратная связь]
-
-Следующий шаг — оплатить основной взнос за участие.
-
-Срок оплаты: до 21 сентября включительно
-
-Оплатить участие можно по ссылке:
-
-${PAY_LINK}
-
-После оплаты вам автоматически придёт письмо с подтверждением зачисления в состав участников чемпионата и ссылкой на анкету участника.
-
-Пожалуйста, оплатите взнос в установленный срок, чтобы подтвердить своё участие.
-
-С уважением,
-Команда чемпионата «Тень»`,
-    },
-    {
-      id: "reserve",
-      label: "Резерв + ОС",
-      subject: "Вы в резерве чемпионата «Тень»",
-      body:
-`Здравствуйте, [Имя]!
-Спасибо за вашу заявку и участие в видеоотборе чемпионата «Тень».
-По результатам отсмотра ваша заявка попала в резерв.
-Это означает, что на данный момент вы не включены в основной список участников, но можете быть приглашены к участию, если появится возможность добавить номер в программу.
-Обратная связь от Кристины Бродецкой по вашему видео:
-[индивидуальная обратная связь]
-Если место освободится, мы свяжемся с вами дополнительно.
-С уважением,
-Команда чемпионата «Тень»`,
-    },
-    {
-      id: "rejected",
-      label: "Не прошёл + ОС",
-      subject: "Результаты видеоотбора чемпионата «Тень»",
-      body:
-`Здравствуйте, [Имя]!
-Спасибо за вашу заявку и участие в видеоотборе чемпионата «Тень».
-К сожалению, по результатам отсмотра ваша заявка не прошла в основной состав участников.
-Обратная связь от Кристины Бродецкой по вашему видео:
-[индивидуальная обратная связь]
-Мы благодарим вас за интерес к чемпионату и за проделанную работу. Надеемся, что эта обратная связь будет полезна для вашего дальнейшего развития и подготовки будущих номеров.
-Будем рады видеть вас на чемпионате в качестве зрителя. «Тень» — это не только сцена для участников, но и пространство для вдохновения, новых идей и сильных выступлений.
-С уважением,
-Команда чемпионата «Тень»`,
-    },
-    {
-      id: "payment_reminder",
-      label: "Напоминание об оплате",
-      subject: "Напоминание об оплате основного взноса",
-      body:
-`Здравствуйте!
-Напоминаем, что для подтверждения участия в чемпионате «Тень» необходимо оплатить основной взнос участника.
-Срок оплаты: до 21 сентября.
-Ссылка на оплату:
-[ссылка на оплату]
-После оплаты ваше участие будет подтверждено.
-С уважением,
-Команда чемпионата «Тень»`,
-    },
-    {
-      id: "video_issue",
-      label: "Не открывается видео",
-      subject: "Не открывается видео для видеоотбора",
-      body:
-`Здравствуйте!
-Мы проверили вашу заявку, но ссылка на видео не открывается или доступ к видео ограничен.
-Пожалуйста, откройте доступ по ссылке или пришлите новую ссылку на видео.
-Видео можно разместить на YouTube, VK, Google Диске, Яндекс Диске или другой платформе. Главное — чтобы доступ был открыт для просмотра по ссылке.
-С уважением,
-Команда чемпионата «Тень»`,
-    },
-  ];
+  // Шаблоны подгружаются с бэкенда. Пока список пуст — запасные подписи.
+  let EMAIL_TEMPLATES = [];
 
   const el = {
     loginScreen: document.getElementById("login-screen"),
@@ -448,7 +362,7 @@ ${PAY_LINK}
         await api("/api/applications/inbox/fetch", { method: "POST" }).catch(() => {});
       }
 
-      const [apps, chats, sponsors, tickets, showLeads, analytics, deleted, forms, formSchema] = await Promise.all([
+      const [apps, chats, sponsors, tickets, showLeads, analytics, deleted, forms, formSchema, mailTpls] = await Promise.all([
         api("/api/applications?limit=1000"),
         api("/api/ai/chats?limit=500").catch(() => ({ items: [] })),
         api("/api/sponsors?limit=1000").catch(() => ({ items: [] })),
@@ -458,7 +372,9 @@ ${PAY_LINK}
         api("/api/applications/deleted/list?limit=300").catch(() => ({ items: [] })),
         api("/api/forms").catch(() => ({ items: [] })),
         state.formSchema ? Promise.resolve(null) : api("/api/forms/schema").catch(() => null),
+        api("/api/applications/mail/templates").catch(() => ({ items: [] })),
       ]);
+      if (mailTpls && Array.isArray(mailTpls.items) && mailTpls.items.length) EMAIL_TEMPLATES = mailTpls.items;
       state.forms = forms.items || [];
       if (formSchema && formSchema.schema) state.formSchema = formSchema.schema;
       state.apps = apps.items || [];
@@ -618,9 +534,16 @@ ${PAY_LINK}
       });
   }
 
+  function looksLikePhone(value) {
+    const v = String(value || "").trim();
+    const digits = v.replace(/\D/g, "");
+    return digits.length >= 10 && /^[+]?[\d\s()-]{10,}$/.test(v);
+  }
+
   function normalizeTelegram(token) {
     const v = String(token || "").trim();
     if (!v) return null;
+    if (looksLikePhone(v)) return { href: "", label: v, plain: true };
     const fromUrl = v.match(/^(?:https?:\/\/)?(?:t\.me|telegram\.me)\/@?([A-Za-z0-9_]{3,32})/i);
     if (fromUrl) {
       const nick = fromUrl[1];
@@ -632,27 +555,45 @@ ${PAY_LINK}
   }
 
   function normalizeInstagram(token) {
-    const v = String(token || "").trim();
+    let v = String(token || "").trim();
     if (!v) return null;
-    const fromUrl = v.match(/(?:https?:\/\/)?(?:www\.)?instagram\.com\/([A-Za-z0-9._]{1,30})/i);
+    v = v.replace(/\s+/g, "");
+    const fromUrl = v.match(/(?:https?:\/\/)?(?:www\.|m\.)?(?:instagram\.com|instagr\.am)\/+@?([A-Za-z0-9._]+)/i);
     if (fromUrl) {
-      const nick = fromUrl[1].replace(/\/+$/, "");
+      const nick = fromUrl[1].replace(/\/+$/, "").split(/[/?#]/)[0];
+      if (!nick || /^(p|reel|reels|stories|tv)$/i.test(nick)) return null;
       return { href: `https://www.instagram.com/${nick}/`, label: `@${nick}` };
     }
-    const nick = v.replace(/^@/, "").replace(/\/+$/, "");
+    const nick = v.replace(/^@/, "").replace(/\/+$/, "").split(/[/?#]/)[0];
     if (!/^[A-Za-z0-9._]{1,30}$/.test(nick)) return null;
     return { href: `https://www.instagram.com/${nick}/`, label: `@${nick}` };
   }
 
+  function instagramExcel(raw) {
+    const tokens = splitSocialValues(raw);
+    if (!tokens.length) return raw || "";
+    return tokens.map((t) => {
+      const n = normalizeInstagram(t);
+      return n ? n.label : t;
+    }).join(", ");
+  }
+
+  function diplomaNameOf(a) {
+    return (a && (a.diplomaName || a.stageName || a.fullName)) || "";
+  }
+
   // Несколько юзернеймов → несколько кликабельных ссылок.
   function socialLinksHtml(raw, kind) {
+    if (kind === "tg" && looksLikePhone(raw)) return esc(String(raw).trim());
     const tokens = splitSocialValues(raw);
     const links = tokens
       .map((t) => (kind === "tg" ? normalizeTelegram(t) : normalizeInstagram(t)))
       .filter(Boolean);
     if (!links.length) return esc(raw || "—");
     return links
-      .map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`)
+      .map((l) => (l.plain || !l.href)
+        ? esc(l.label)
+        : `<a href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`)
       .join(", ");
   }
 
@@ -756,7 +697,7 @@ ${PAY_LINK}
       if (extra === "form_no" && (!payableCategories(a).length || formsSubmitted(a).length >= payableCategories(a).length)) return false;
       if (extra === "fee_form_no" && (!payableCategories(a).length || (a.feeStatus === "paid" && formsSubmitted(a).length >= payableCategories(a).length))) return false;
       if (q) {
-        const hay = `${a.fullName} ${a.firstName || ""} ${a.lastName || ""} ${a.stageName || ""} ${a.email} ${a.phone} ${a.telegram} ${a.instagram} ${a.city} ${a.promoCode || ""}`.toLowerCase();
+        const hay = `${a.fullName} ${a.firstName || ""} ${a.lastName || ""} ${a.stageName || ""} ${a.diplomaName || ""} ${diplomaNameOf(a)} ${a.namePronunciation || ""} ${a.email} ${a.phone} ${a.telegram} ${a.instagram} ${a.city} ${a.promoCode || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -820,10 +761,15 @@ ${PAY_LINK}
   function fillTemplateBody(tpl, a) {
     const firstName = (a.firstName || (a.fullName || "").trim().split(/\s+/)[0] || "").trim();
     const os = (a.feedbackText || "").trim();
-    return tpl.body
+    const formUrl = a.formToken
+      ? `https://xn----7sbocmxidei1bb9cwe.xn--p1ai/anketa.html?id=${encodeURIComponent(a.id)}&key=${encodeURIComponent(a.formToken)}`
+      : `https://xn----7sbocmxidei1bb9cwe.xn--p1ai/anketa.html?id=${encodeURIComponent(a.id || "")}`;
+    return String(tpl.body || "")
+      .replace(/\[ИМЯ\]/g, firstName || "[ИМЯ]")
       .replace(/\[Имя\]/g, firstName || "[Имя]")
       .replace(/\[индивидуальная обратная связь\]/g, os || "[индивидуальная обратная связь]")
       .replace(/\[ссылка на оплату\]/g, PAY_LINK)
+      .replace(/\[ссылка на анкету\]/g, formUrl)
       .replace(/\[ссылка\]/g, PAY_LINK);
   }
 
@@ -840,8 +786,6 @@ ${PAY_LINK}
   }
 
   function suggestedSendLocal() {
-    const twenty = new Date("2026-09-14T20:00:00+03:00");
-    if (Date.now() < twenty.getTime() - 60_000) return DEFAULT_BULK_SEND;
     const soon = new Date(Date.now() + 30 * 60 * 1000);
     soon.setSeconds(0, 0);
     soon.setMinutes(Math.ceil(soon.getMinutes() / 5) * 5);
@@ -858,7 +802,7 @@ ${PAY_LINK}
   function isoToLocalDateTime(iso) {
     if (!iso) return suggestedSendLocal();
     const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return DEFAULT_BULK_SEND;
+    if (Number.isNaN(d.getTime())) return suggestedSendLocal();
     const parts = new Intl.DateTimeFormat("sv-SE", {
       timeZone: "Europe/Moscow",
       year: "numeric",
@@ -1036,7 +980,7 @@ ${PAY_LINK}
             "Имя из заявки": a.fullName || "",
             "Email": a.email || f.email || "",
             "Телефон": a.phone || "",
-            "Instagram": a.instagram || "",
+            "Instagram": instagramExcel(a.instagram),
             "Telegram": a.telegram || "",
             "Город": a.city || "",
             "Категория": catLabel(f.category),
@@ -1324,7 +1268,7 @@ ${PAY_LINK}
         "Email": a.email || "",
         "Телефон": a.phone || "",
         "Telegram": a.telegram || "",
-        "Instagram": a.instagram || "",
+        "Instagram": instagramExcel(a.instagram),
         "Город": a.city || "",
         "Категории (взнос)": (a.feeStatus === "paid" ? (a.feeCategories || []) : payableCategories(a)).map(catLabel).join(", "),
         "Участников": a.feeParticipants || "",
@@ -1364,29 +1308,9 @@ ${PAY_LINK}
     }
   }
 
-  // Поле даты над списком показывает реальную ближайшую дату рассылки,
-  // а не значение по умолчанию. Пока пользователь его не трогал.
-  let bulkSendTouched = false;
-  function syncBulkSendField() {
-    const atEl = document.getElementById("bulk-send-at");
-    if (!atEl || bulkSendTouched) return;
-    const pending = (state.apps || [])
-      .filter((a) => a.scheduledSendAt && !a.scheduledSentAt)
-      .map((a) => a.scheduledSendAt)
-      .sort();
-    atEl.value = pending.length ? isoToLocalDateTime(pending[0]) : DEFAULT_BULK_SEND;
-    const btn = document.getElementById("bulk-schedule");
-    if (btn) {
-      btn.textContent = pending.length
-        ? `Таймер рассылки · ${pending.length} в очереди`
-        : "Таймер рассылки";
-    }
-  }
-
   function renderApps() {
     updateFilterCounts();
     updateInboxAlert();
-    syncBulkSendField();
     const items = filteredApps();
     // Бейдж = число заявок по текущему фильтру (динамически).
     setBadge(el.tabAppsCount, items.length);
@@ -1425,11 +1349,13 @@ ${PAY_LINK}
           "ФИО": a.fullName || "",
           "Имя": a.firstName || "",
           "Фамилия": a.lastName || "",
-          "Для объявления и диплома": a.stageName || a.fullName || "",
+          "Имя на сцене": a.stageName || a.fullName || "",
+          "Произношение имени": a.namePronunciation || "",
+          "Имя для диплома": diplomaNameOf(a),
           "Email": a.email || "",
           "Телефон": a.phone || "",
           "Telegram": a.telegram || "",
-          "Instagram": a.instagram || "",
+          "Instagram": instagramExcel(a.instagram),
           "Город": a.city || "",
           "Роль": roleLabels[a.role] || a.role || "",
           "Стаж": a.experience || "",
@@ -2423,7 +2349,9 @@ ${PAY_LINK}
       <dl class="d-grid">
         ${row("Имя", esc(a.firstName || "—"))}
         ${row("Фамилия", esc(a.lastName || "—"))}
-        ${row("Для объявления и диплома", esc(a.stageName || a.fullName || "—"))}
+        ${row("Имя на сцене", esc(a.stageName || a.fullName || "—"))}
+        ${row("Произношение имени", esc(a.namePronunciation || "—"))}
+        ${row("Имя для диплома", esc(diplomaNameOf(a) || "—"))}
         ${row("Использовать имя и фамилию", a.useLegalName === false ? "Нет, указан псевдоним" : "Да")}
         ${row("Роль", esc(roleLabels[a.role] || a.role || "—"))}
         ${row("Стаж", esc(a.experience || "—"))}
@@ -3078,11 +3006,10 @@ ${PAY_LINK}
         sendBtn.disabled = true; sendBtn.textContent = "Отправляем…";
         statusEl.className = "reply-status"; statusEl.textContent = "";
         try {
-          const kind = (useTpl && useTpl.checked && OS_TEMPLATE_IDS.has(replyTplState.id))
-            ? "template"
-            : "";
+          const templateId = (useTpl && useTpl.checked && replyTplState.id) ? replyTplState.id : "";
+          const kind = templateId && OS_TEMPLATE_IDS.has(templateId) ? "template" : (templateId ? "template" : "");
           const res = await api(`/api/applications/${a.id}/reply`, {
-            method: "POST", body: JSON.stringify({ subject, message, kind }),
+            method: "POST", body: JSON.stringify({ subject, message, kind, templateId }),
           });
           Object.assign(a, res.item);
           try { localStorage.removeItem(`teni_reply_draft_${a.id}`); } catch {}
@@ -3097,6 +3024,171 @@ ${PAY_LINK}
         }
       });
     }
+  }
+
+  let mailSending = false;
+  async function openMailCampaignDrawer() {
+    if (!EMAIL_TEMPLATES.length) {
+      try {
+        const tpls = await api("/api/applications/mail/templates");
+        EMAIL_TEMPLATES = tpls.items || [];
+      } catch (err) {
+        toast(`Не удалось загрузить шаблоны: ${err.message}`, "err");
+        return;
+      }
+    }
+    const bulkTpls = EMAIL_TEMPLATES.filter((t) => t.bulk);
+    state.drawer = { kind: "mail", appId: null, chatId: null };
+    openDrawer(`
+      <span class="d-kicker">Письма</span>
+      <h2 class="d-title">Рассылка</h2>
+      <p class="d-hint">В рассылку попадают только заявки сезона 2027 (созданные с 1 декабря 2026). Неоплаченные заявки не включаются. Перед отправкой условия проверяются ещё раз.</p>
+      <label class="d-hint" style="display:block;margin-top:8px">Шаблон</label>
+      <select id="mail-tpl" class="field field--select">
+        ${bulkTpls.map((t) => `<option value="${esc(t.id)}">${esc(t.num)}. ${esc(t.label)}</option>`).join("")}
+      </select>
+      <p class="d-hint" id="mail-audience" style="margin-top:8px"></p>
+      <label class="d-os-toggle" id="mail-resend-wrap" hidden>
+        <input type="checkbox" id="mail-resend">
+        <span>Отправить повторно тем, кому этот шаблон уже уходил</span>
+      </label>
+      <div class="d-section-title">Предпросмотр</div>
+      <div class="mail-preview" id="mail-preview">Выберите шаблон.</div>
+      <div class="d-section-title">Получатели · <span id="mail-count">0</span></div>
+      <p class="d-hint" id="mail-skip-note"></p>
+      <div class="mail-recip-list" id="mail-recip-list">Загрузка…</div>
+      <div class="d-section-title">Когда отправить</div>
+      <label class="d-os-toggle"><input type="radio" name="mail-when" value="now" checked> Сейчас</label>
+      <label class="d-os-toggle"><input type="radio" name="mail-when" value="later"> По таймеру (МСК)</label>
+      <input id="mail-send-at" class="field" type="datetime-local" value="${esc(suggestedSendLocal())}" hidden>
+      <div class="os-note-actions">
+        <button type="button" class="btn btn-accent" id="mail-send-btn">Отправить</button>
+      </div>
+      <div class="d-section-title">Запланированные и прошедшие рассылки</div>
+      <div id="mail-campaigns">Загрузка…</div>
+    `);
+
+    const tplEl = document.getElementById("mail-tpl");
+    const resendEl = document.getElementById("mail-resend");
+    const resendWrap = document.getElementById("mail-resend-wrap");
+    const whenLater = document.querySelector('input[name="mail-when"][value="later"]');
+    const whenNow = document.querySelector('input[name="mail-when"][value="now"]');
+    const atEl = document.getElementById("mail-send-at");
+
+    async function refreshMailForm() {
+      const tpl = EMAIL_TEMPLATES.find((t) => t.id === tplEl.value);
+      const audience = document.getElementById("mail-audience");
+      if (audience) audience.textContent = tpl ? tpl.audience : "";
+      if (resendWrap) resendWrap.hidden = !(tpl && tpl.allowResend);
+      if (resendEl && !(tpl && tpl.allowResend)) resendEl.checked = false;
+      const preview = document.getElementById("mail-preview");
+      if (preview && tpl) preview.textContent = `${tpl.subject}\n\n${tpl.body}`;
+      const allowResend = Boolean(resendEl && resendEl.checked);
+      const listEl = document.getElementById("mail-recip-list");
+      const countEl = document.getElementById("mail-count");
+      const skipEl = document.getElementById("mail-skip-note");
+      if (listEl) listEl.textContent = "Загрузка…";
+      try {
+        const res = await api(`/api/applications/mail/recipients?template=${encodeURIComponent(tplEl.value)}&allowResend=${allowResend ? "1" : "0"}`);
+        const items = res.items || [];
+        if (countEl) countEl.textContent = String(items.length);
+        if (skipEl) skipEl.textContent = res.skippedSent ? `Уже получали этот шаблон: ${res.skippedSent}. По умолчанию они исключены.` : "";
+        if (listEl) {
+          listEl.innerHTML = items.length
+            ? items.map((x) => `<label class="mail-recip-item"><input type="checkbox" class="mail-recip-cb" value="${esc(x.id)}" checked> <span>${esc(x.fullName || "—")} · ${esc(x.email || "")}${x.alreadySent ? " · уже отправляли" : ""}</span></label>`).join("")
+            : "<p class='d-hint'>Подходящих получателей нет.</p>";
+        }
+      } catch (err) {
+        if (listEl) listEl.textContent = err.message;
+      }
+    }
+
+    async function refreshCampaigns() {
+      const box = document.getElementById("mail-campaigns");
+      if (!box) return;
+      try {
+        const res = await api("/api/applications/mail/campaigns");
+        const items = res.items || [];
+        const labels = { scheduled: "запланирована", sending: "отправляется", sent: "отправлена", cancelled: "отменена", failed: "ошибка" };
+        box.innerHTML = items.length ? items.map((c) => {
+          const tpl = EMAIL_TEMPLATES.find((t) => t.id === c.templateId);
+          const r = c.results || {};
+          const summary = c.status === "sent" || c.status === "failed"
+            ? ` · ушло ${r.sent || 0}, пропущено ${r.skipped || 0}, ошибок ${r.failed || 0}`
+            : "";
+          return `<div class="mail-campaign-item">
+            <div><b>${esc(tpl ? tpl.label : c.templateId)}</b> · ${esc(labels[c.status] || c.status)}</div>
+            <div class="d-hint">${esc(c.sendAt ? fmtDate(c.sendAt) : "")} МСК · получателей ${(c.recipientIds || []).length}${esc(summary)}</div>
+            ${c.status === "scheduled" ? `<button type="button" class="btn btn-ghost mail-cancel" data-id="${esc(c.id)}">Отменить</button>` : ""}
+          </div>`;
+        }).join("") : "<p class='d-hint'>Рассылок пока нет.</p>";
+        box.querySelectorAll(".mail-cancel").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const ok = await showConfirm({ title: "Отменить рассылку?", message: "Письма по этой рассылке не уйдут." });
+            if (!ok) return;
+            try {
+              await api(`/api/applications/mail/campaigns/${btn.dataset.id}/cancel`, { method: "POST", body: "{}" });
+              toast("Рассылка отменена", "ok");
+              refreshCampaigns();
+            } catch (err) {
+              toast(`Не удалось отменить: ${err.message}`, "err");
+            }
+          });
+        });
+      } catch (err) {
+        box.textContent = err.message;
+      }
+    }
+
+    if (tplEl) tplEl.addEventListener("change", refreshMailForm);
+    if (resendEl) resendEl.addEventListener("change", refreshMailForm);
+    if (whenLater) whenLater.addEventListener("change", () => { if (atEl) atEl.hidden = false; });
+    if (whenNow) whenNow.addEventListener("change", () => { if (atEl) atEl.hidden = true; });
+
+    const sendBtn = document.getElementById("mail-send-btn");
+    if (sendBtn) {
+      sendBtn.addEventListener("click", async () => {
+        if (mailSending) return;
+        const ids = [...document.querySelectorAll(".mail-recip-cb:checked")].map((x) => x.value);
+        if (!ids.length) { toast("Отметьте хотя бы одного получателя", "err"); return; }
+        const later = document.querySelector('input[name="mail-when"]:checked')?.value === "later";
+        const at = later ? localDateTimeToIso(atEl?.value || "") : "";
+        if (later && !at) { toast("Укажите дату и время по Москве", "err"); return; }
+        const tpl = EMAIL_TEMPLATES.find((t) => t.id === tplEl.value);
+        const ok = await showConfirm({
+          title: later ? "Запланировать рассылку?" : "Отправить письма сейчас?",
+          message: `${tpl ? tpl.label : "Шаблон"} · получателей: ${ids.length}.${later ? ` Уйдёт ${prettyLocalDateTime(atEl.value)} МСК.` : ""} Условия будут перепроверены в момент отправки.`,
+        });
+        if (!ok) return;
+        mailSending = true;
+        sendBtn.disabled = true;
+        try {
+          const requestId = `mail-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+          await api("/api/applications/mail/campaigns", {
+            method: "POST",
+            body: JSON.stringify({
+              templateId: tplEl.value,
+              recipientIds: ids,
+              sendNow: !later,
+              sendAt: later ? at : "",
+              allowResend: Boolean(resendEl && resendEl.checked),
+              requestId,
+            }),
+          });
+          toast(later ? "Рассылка поставлена на таймер" : "Рассылка запущена", "ok");
+          await refreshCampaigns();
+          await refreshMailForm();
+        } catch (err) {
+          toast(`Не удалось: ${err.message}`, "err");
+        } finally {
+          mailSending = false;
+          sendBtn.disabled = false;
+        }
+      });
+    }
+
+    await refreshMailForm();
+    await refreshCampaigns();
   }
 
   function openChatDrawer(sessionId, { preserveScroll = false } = {}) {
@@ -3370,48 +3462,8 @@ ${PAY_LINK}
   if (el.promoFilter) el.promoFilter.addEventListener("change", renderApps);
   const exportBtn = document.getElementById("export-excel");
   if (exportBtn) exportBtn.addEventListener("click", () => exportToExcel(exportBtn));
-  const bulkSendAtEl = document.getElementById("bulk-send-at");
-  if (bulkSendAtEl) bulkSendAtEl.addEventListener("input", () => { bulkSendTouched = true; });
-  const bulkScheduleBtn = document.getElementById("bulk-schedule");
-  if (bulkScheduleBtn) {
-    bulkScheduleBtn.addEventListener("click", async () => {
-      const atEl = document.getElementById("bulk-send-at");
-      const at = localDateTimeToIso(atEl?.value || DEFAULT_BULK_SEND);
-      const withOutcome = (state.apps || []).filter((a) => {
-        if (a.scheduledSentAt) return false;
-        return appCategories(a).some((c) => ["accepted", "reserve", "rejected"].includes(categoryStatus(a, c)));
-      });
-      const eligible = withOutcome.filter((a) => (a.feedbackText || "").trim());
-      const noOs = withOutcome.length - eligible.length;
-      if (!withOutcome.length) {
-        toast("Нет заявок со статусом прошёл / резерв / не прошёл", "err");
-        return;
-      }
-      if (!eligible.length) {
-        toast(`У всех ${withOutcome.length} заявок с результатом пустая заметка ОС — сначала допишите обратную связь`, "err");
-        return;
-      }
-      const ok = await showConfirm({
-        title: "Поставить таймер рассылки?",
-        message: `Письма уйдут ${atEl?.value?.replace("T", " ") || "14.09 20:00"} по Москве. Шаблон подбирается по статусу, заметка ОС вставляется сама. Заявок с ОС: ${eligible.length}.${noOs ? ` Без заметки ОС — ${noOs}, их пропустим (фильтр «Нет заметки ОС» покажет).` : ""} «На рассмотрении» не трогаем.`,
-      });
-      if (!ok) return;
-      bulkScheduleBtn.disabled = true;
-      try {
-        const res = await api("/api/applications/schedule-bulk", {
-          method: "POST",
-          body: JSON.stringify({ at, ids: eligible.map((x) => x.id), requireFeedback: true }),
-        });
-        toast(`Таймер поставлен: ${res.scheduled} заявок${res.skipped ? `, пропущено ${res.skipped}` : ""}${noOs ? `, без ОС осталось ${noOs}` : ""}`, "ok");
-        bulkSendTouched = false;
-        await loadAll();
-      } catch (err) {
-        toast(`Не удалось поставить таймер: ${err.message}`, "err");
-      } finally {
-        bulkScheduleBtn.disabled = false;
-      }
-    });
-  }
+  const mailOpenBtn = document.getElementById("mail-campaign-open");
+  if (mailOpenBtn) mailOpenBtn.addEventListener("click", () => openMailCampaignDrawer());
   document.querySelectorAll(".search-clear").forEach((btn) => {
     const input = document.getElementById(btn.dataset.clear);
     if (!input) return;

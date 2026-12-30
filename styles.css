@@ -1078,3 +1078,22 @@ body[data-bg="stage"] .tabbar {
   .tabbar { max-width: 760px; left: 50%; transform: translateX(-50%); border-radius: 18px 18px 0 0; }
   .tabbar-btn { font-size: 11px; }
 }
+
+.mail-preview {
+  white-space: pre-wrap; font-size: 13px; line-height: 1.5;
+  padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface-2); max-height: 240px; overflow: auto;
+}
+.mail-recip-list {
+  max-height: 260px; overflow: auto; border: 1px solid var(--line);
+  border-radius: 12px; padding: 8px 10px; background: var(--surface);
+}
+.mail-recip-item {
+  display: flex; gap: 8px; align-items: flex-start;
+  padding: 6px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px;
+}
+.mail-recip-item:last-child { border-bottom: 0; }
+.mail-campaign-item {
+  padding: 12px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px;
+}
+.mail-campaign-item:last-child { border-bottom: 0; }

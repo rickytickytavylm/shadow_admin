@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261225a">
+  <link rel="stylesheet" href="styles.css?v=20261230a">
 </head>
 <body>
   <div class="bg-orb bg-orb--1"></div>
@@ -84,8 +84,7 @@
         <select id="promo-filter" class="field field--select" aria-label="Промокод">
           <option value="">Все промо</option>
         </select>
-        <input id="bulk-send-at" class="field" type="datetime-local" aria-label="Дата рассылки" title="Дата ближайшей запланированной рассылки. Измените и нажмите «Таймер рассылки», чтобы перенести." style="flex:0 0 auto;min-width:210px">
-        <button id="bulk-schedule" class="btn-export" type="button">Таймер рассылки</button>
+        <button id="mail-campaign-open" class="btn-export" type="button">Рассылка</button>
         <button id="export-excel" class="btn-export" type="button" aria-label="Скачать заявки в Excel">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
           <span>Excel</span>
@@ -373,7 +372,7 @@
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("sw.js?v=58").catch(() => {});
+        navigator.serviceWorker.register("sw.js?v=20261230a").catch(() => {});
       });
       let swRefreshing = false;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
@@ -383,7 +382,7 @@
       });
     }
   </script>
-  <script src="config.js?v=20260914b"></script>
-  <script src="app.js?v=20261225h"></script>
+  <script src="config.js?v=20261230a"></script>
+  <script src="app.js?v=20261230a"></script>
 </body>
 </html>
